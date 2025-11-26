@@ -1,0 +1,102 @@
+flowchart TD
+    Start([User Visits Application]) --> Landing[login.php<br/>Landing Page]
+    
+    Landing --> StudentPortal[Student Portal]
+    Landing --> TeacherPortal[Teacher Portal]
+    Landing --> CurriculumPortal[Curriculum Portal]
+    
+    %% Student Flow
+    StudentPortal --> StudentSignUp[student_signup.php<br/>Register Account]
+    StudentPortal --> StudentLogin[student_login.php<br/>Login Form]
+    
+    StudentSignUp --> AuthCheck1{Authentication}
+    StudentLogin --> AuthCheck1
+    
+    AuthCheck1 -->|Valid| StudentProfile[student_profile.php<br/>Student Dashboard]
+    AuthCheck1 -->|Invalid| StudentLogin
+    
+    StudentProfile --> QRScanner[QR Code Scanner<br/>html5-qrcode]
+    StudentProfile --> ViewAttendance[View My Attendance<br/>get_my_attendance.php]
+    StudentProfile --> ManualForm[Manual Attendance Form<br/>scan.php]
+    
+    QRScanner --> ScanQR[Scan QR Code]
+    ScanQR --> ScanURL[scan.php<br/>Attendance Submission]
+    ManualForm --> ScanURL
+    
+    ScanURL --> ValidateQR{Validate QR Token<br/>Check Session}
+    ValidateQR -->|Invalid/Expired| ErrorPage[Error Message]
+    ValidateQR -->|Valid| SubmitForm[Submit Student Details<br/>USN, Name, Class, Phone]
+    
+    SubmitForm --> CheckCooldown{Check 30min<br/>Cooldown}
+    CheckCooldown -->|Too Soon| CooldownError[Cooldown Error]
+    CheckCooldown -->|OK| UpsertStudent[Upsert Student Record<br/>students table]
+    
+    UpsertStudent --> MarkAttendance[Insert/Update Attendance<br/>attendance table]
+    MarkAttendance --> SuccessPage[Attendance Marked Successfully]
+    
+    %% Teacher Flow
+    TeacherPortal --> TeacherSignUp[teacher_signup.php<br/>Register Account]
+    TeacherPortal --> TeacherLogin[teacher_login.php<br/>Login Form]
+    
+    TeacherSignUp --> AuthCheck2{Teacher Authentication}
+    TeacherLogin --> AuthCheck2
+    
+    AuthCheck2 -->|Valid| TeacherDashboard[teacher_dashboard.php<br/>Teacher Dashboard]
+    AuthCheck2 -->|Invalid| TeacherLogin
+    
+    TeacherDashboard --> MainTimetable[index.php<br/>Main Timetable View]
+    TeacherDashboard --> PersonalTT[personal_timetable.php<br/>Personal Timetable]
+    
+    MainTimetable --> ClickSubject[Click Subject Cell]
+    ClickSubject --> GenerateQR[generate_qr.php<br/>Generate QR Code]
+    
+    GenerateQR --> CreateSession[Create QR Session<br/>qr_sessions table<br/>Valid for 1 minute]
+    CreateSession --> GenerateTokens[Generate 4 Rotating Tokens<br/>15s intervals<br/>HMAC-SHA256]
+    GenerateTokens --> DisplayQR[Display QR Code<br/>Auto-rotates every 15s]
+    
+    DisplayQR --> LiveAttendance[Poll Attendance<br/>get_attendance.php]
+    LiveAttendance --> AttendanceList[Display Live Attendance List]
+    
+    MainTimetable --> EditTT{Teacher Role?}
+    EditTT -->|Yes| EditMode[Edit Mode<br/>Modify Timetable]
+    EditMode --> SaveTT[timetable_save.php<br/>Save Timetable]
+    SaveTT --> UpdateTimetable[Update timetable table]
+    
+    %% Attendance Viewing
+    TeacherDashboard --> ViewAllAttendance[View All Attendance<br/>get_attendance.php]
+    
+    %% Curriculum Portal
+    CurriculumPortal --> CurriculumAuth[curriculum_auth.php<br/>Authentication]
+    CurriculumAuth -->|Authorized| CurriculumPortalPage[curriculum_portal.php<br/>Training & Placement Resources]
+    
+    %% Database Schema
+    UpsertStudent -.->|Writes to| DB[(Database)]
+    MarkAttendance -.->|Writes to| DB
+    CreateSession -.->|Writes to| DB
+    UpdateTimetable -.->|Writes to| DB
+    ViewAttendance -.->|Reads from| DB
+    LiveAttendance -.->|Reads from| DB
+    
+    DB --> Tables[Tables:<br/>students<br/>attendance<br/>users<br/>qr_sessions<br/>timetable<br/>teacher_personal_timetable]
+    
+    %% Logout
+    StudentProfile --> Logout[logout.php]
+    TeacherDashboard --> Logout
+    Logout --> Landing
+    
+    %% Styling
+    classDef studentFlow fill:#667eea,stroke:#764ba2,stroke-width:2px,color:#fff
+    classDef teacherFlow fill:#22c55e,stroke:#16a34a,stroke-width:2px,color:#fff
+    classDef curriculumFlow fill:#f59e0b,stroke:#d97706,stroke-width:2px,color:#fff
+    classDef database fill:#6366f1,stroke:#4f46e5,stroke-width:2px,color:#fff
+    classDef decision fill:#fbbf24,stroke:#f59e0b,stroke-width:2px
+    
+    class StudentPortal,StudentSignUp,StudentLogin,StudentProfile,QRScanner,ScanQR,ScanURL,SubmitForm,ViewAttendance studentFlow
+    class TeacherPortal,TeacherSignUp,TeacherLogin,TeacherDashboard,MainTimetable,GenerateQR,DisplayQR,LiveAttendance,PersonalTT teacherFlow
+    class CurriculumPortal,CurriculumAuth,CurriculumPortalPage curriculumFlow
+    class DB,Tables,CreateSession,UpsertStudent,MarkAttendance,UpdateTimetable database
+    class AuthCheck1,AuthCheck2,ValidateQR,CheckCooldown,EditTT decision
+
+
+
+
